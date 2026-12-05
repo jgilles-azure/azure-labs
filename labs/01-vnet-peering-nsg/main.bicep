@@ -281,4 +281,4 @@ resource vms 'Microsoft.Compute/virtualMachines@2024-07-01' = [for (vmName, i) i
 output hubVnetId string = vnetHub.id
 output spokeVnetId string = vnetSpoke.id
 output hubToSpokePeeringState string = peerHubToSpoke.properties.peeringState
-output spokeVmPrivateIp string = deployTestVms ? nics[1].properties.ipConfigurations[0].properties.privateIPAddress : 'n/a'
+output spokeVmPrivateIp string = deployTestVms ? nics[1]!.properties.ipConfigurations[0].properties.privateIPAddress : 'n/a'
