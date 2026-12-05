@@ -1,0 +1,338 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "13350761636614852180"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region for all resources."
+      }
+    },
+    "prefix": {
+      "type": "string",
+      "defaultValue": "lab01",
+      "maxLength": 10,
+      "metadata": {
+        "description": "Prefix used in every resource name."
+      }
+    },
+    "deployTestVms": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Deploy two small test VMs to prove the peering and NSG rules work. Adds a small hourly cost."
+      }
+    },
+    "adminUsername": {
+      "type": "string",
+      "defaultValue": "labadmin",
+      "metadata": {
+        "description": "Admin username for the test VMs."
+      }
+    },
+    "adminPassword": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Admin password for the test VMs. Only used when deployTestVms = true."
+      }
+    },
+    "vmSize": {
+      "type": "string",
+      "defaultValue": "Standard_B1s",
+      "metadata": {
+        "description": "VM size for the test VMs."
+      }
+    }
+  },
+  "variables": {
+    "hub": {
+      "vnetName": "[format('{0}-vnet-hub', parameters('prefix'))]",
+      "addressPrefix": "10.10.0.0/16",
+      "subnetName": "snet-workload",
+      "subnetPrefix": "10.10.1.0/24"
+    },
+    "spoke": {
+      "vnetName": "[format('{0}-vnet-spoke', parameters('prefix'))]",
+      "addressPrefix": "10.20.0.0/16",
+      "subnetName": "snet-workload",
+      "subnetPrefix": "10.20.1.0/24"
+    },
+    "tags": {
+      "project": "azure-labs",
+      "lab": "01-vnet-peering-nsg"
+    },
+    "vmNames": [
+      "[format('{0}-vm-hub', parameters('prefix'))]",
+      "[format('{0}-vm-spoke', parameters('prefix'))]"
+    ]
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}-nsg-hub', parameters('prefix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "securityRules": []
+      }
+    },
+    {
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}-nsg-spoke', parameters('prefix'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "securityRules": [
+          {
+            "name": "Allow-ICMP-From-Hub",
+            "properties": {
+              "priority": 100,
+              "direction": "Inbound",
+              "access": "Allow",
+              "protocol": "Icmp",
+              "sourceAddressPrefix": "[variables('hub').addressPrefix]",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "[variables('spoke').subnetPrefix]",
+              "destinationPortRange": "*"
+            }
+          },
+          {
+            "name": "Allow-SSH-From-Hub",
+            "properties": {
+              "priority": 110,
+              "direction": "Inbound",
+              "access": "Allow",
+              "protocol": "Tcp",
+              "sourceAddressPrefix": "[variables('hub').addressPrefix]",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "[variables('spoke').subnetPrefix]",
+              "destinationPortRange": "22"
+            }
+          },
+          {
+            "name": "Deny-All-VNet-Inbound",
+            "properties": {
+              "priority": 4000,
+              "direction": "Inbound",
+              "access": "Deny",
+              "protocol": "*",
+              "sourceAddressPrefix": "VirtualNetwork",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "VirtualNetwork",
+              "destinationPortRange": "*"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2024-05-01",
+      "name": "[variables('hub').vnetName]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "[variables('hub').addressPrefix]"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "[variables('hub').subnetName]",
+            "properties": {
+              "addressPrefix": "[variables('hub').subnetPrefix]",
+              "networkSecurityGroup": {
+                "id": "[resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg-hub', parameters('prefix')))]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg-hub', parameters('prefix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2024-05-01",
+      "name": "[variables('spoke').vnetName]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "[variables('spoke').addressPrefix]"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "[variables('spoke').subnetName]",
+            "properties": {
+              "addressPrefix": "[variables('spoke').subnetPrefix]",
+              "networkSecurityGroup": {
+                "id": "[resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg-spoke', parameters('prefix')))]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg-spoke', parameters('prefix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}/{1}', variables('hub').vnetName, 'peer-hub-to-spoke')]",
+      "properties": {
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName)]"
+        },
+        "allowVirtualNetworkAccess": true,
+        "allowForwardedTraffic": false,
+        "allowGatewayTransit": false,
+        "useRemoteGateways": false
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName)]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName)]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}/{1}', variables('spoke').vnetName, 'peer-spoke-to-hub')]",
+      "properties": {
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName)]"
+        },
+        "allowVirtualNetworkAccess": true,
+        "allowForwardedTraffic": false,
+        "allowGatewayTransit": false,
+        "useRemoteGateways": false
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks/virtualNetworkPeerings', variables('hub').vnetName, 'peer-hub-to-spoke')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName)]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName)]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "nics",
+        "count": "[length(variables('vmNames'))]"
+      },
+      "condition": "[parameters('deployTestVms')]",
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}-nic', variables('vmNames')[copyIndex()])]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "ipConfigurations": [
+          {
+            "name": "ipconfig1",
+            "properties": {
+              "privateIPAllocationMethod": "Dynamic",
+              "subnet": {
+                "id": "[if(equals(copyIndex(), 0), reference(resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName), '2024-05-01').subnets[0].id, reference(resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName), '2024-05-01').subnets[0].id)]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName)]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName)]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "vms",
+        "count": "[length(variables('vmNames'))]"
+      },
+      "condition": "[parameters('deployTestVms')]",
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "2024-07-01",
+      "name": "[variables('vmNames')[copyIndex()]]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "[parameters('vmSize')]"
+        },
+        "osProfile": {
+          "computerName": "[variables('vmNames')[copyIndex()]]",
+          "adminUsername": "[parameters('adminUsername')]",
+          "adminPassword": "[parameters('adminPassword')]",
+          "linuxConfiguration": {
+            "disablePasswordAuthentication": false
+          }
+        },
+        "storageProfile": {
+          "imageReference": {
+            "publisher": "Canonical",
+            "offer": "ubuntu-24_04-lts",
+            "sku": "server",
+            "version": "latest"
+          },
+          "osDisk": {
+            "createOption": "FromImage",
+            "deleteOption": "Delete",
+            "managedDisk": {
+              "storageAccountType": "Standard_LRS"
+            }
+          }
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', format('{0}-nic', variables('vmNames')[copyIndex()]))]",
+              "properties": {
+                "deleteOption": "Delete"
+              }
+            }
+          ]
+        },
+        "diagnosticsProfile": {
+          "bootDiagnostics": {
+            "enabled": true
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkInterfaces', format('{0}-nic', variables('vmNames')[copyIndex()]))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "hubVnetId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Network/virtualNetworks', variables('hub').vnetName)]"
+    },
+    "spokeVnetId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Network/virtualNetworks', variables('spoke').vnetName)]"
+    },
+    "hubToSpokePeeringState": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Network/virtualNetworks/virtualNetworkPeerings', variables('hub').vnetName, 'peer-hub-to-spoke'), '2024-05-01').peeringState]"
+    },
+    "spokeVmPrivateIp": {
+      "type": "string",
+      "value": "[if(parameters('deployTestVms'), reference(resourceId('Microsoft.Network/networkInterfaces', format('{0}-nic', variables('vmNames')[1])), '2024-05-01').ipConfigurations[0].properties.privateIPAddress, 'n/a')]"
+    }
+  }
+}

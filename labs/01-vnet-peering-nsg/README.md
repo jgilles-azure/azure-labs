@@ -79,10 +79,13 @@ The script checks peering state and effective NSG rules, then uses **Azure Run C
 
 ## Results
 
-<!-- Add your screenshots to ./screenshots and they will render here -->
+> 📸 Deployment screenshots coming soon. See **Expected results** above for what `verify.ps1` reports.
+
+<!-- When screenshots are added to ./screenshots, replace the note above with:
 | Peering connected | Connectivity test |
 |---|---|
 | ![Peering](screenshots/peering-connected.png) | ![Verify](screenshots/verify-output.png) |
+-->
 
 ## Key concepts (AZ-104 notes)
 
