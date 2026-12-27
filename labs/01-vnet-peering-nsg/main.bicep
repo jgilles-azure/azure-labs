@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/azure-labs
 // =============================================================================
 // Lab 01 - VNet Peering + Network Security Groups
 // Hub and spoke VNets, peered both ways, with an NSG on the spoke subnet that

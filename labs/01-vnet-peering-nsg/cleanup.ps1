@@ -2,6 +2,9 @@
 .SYNOPSIS
     Deletes everything Lab 01 created by removing its resource group.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/azure-labs
+
 [CmdletBinding()]
 param(
     [string]$ResourceGroupName = 'rg-azlabs-01-vnet-peering'

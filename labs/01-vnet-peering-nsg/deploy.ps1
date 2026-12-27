@@ -9,6 +9,9 @@
 .NOTES
     Requires: Az PowerShell module (Install-Module Az) and Bicep CLI (winget install Microsoft.Bicep)
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/azure-labs
+
 [CmdletBinding()]
 param(
     [string]$ResourceGroupName = 'rg-azlabs-01-vnet-peering',
